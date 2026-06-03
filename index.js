@@ -44,6 +44,26 @@ const bot = new WABot();
 log.info('MoneyFlowID Bot starting...');
 
 // =============================================
+// WEB SERVER (Untuk Render/Koyeb/Railway)
+// =============================================
+// PaaS mensyaratkan aplikasi bind ke sebuah PORT
+const express = require('express');
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.get('/', (req, res) => {
+  res.send('MoneyFlowID WA Bot is running! 🚀');
+});
+
+app.get('/ping', (req, res) => {
+  res.send('pong');
+});
+
+app.listen(PORT, () => {
+  log.info(`🌍 Web server berjalan di port ${PORT} (Siap untuk UptimeRobot)`);
+});
+
+// =============================================
 // THREAD-AWARE MESSAGING
 // Agar bot reply di thread yang benar (grup dengan topics/threads)
 // =============================================
