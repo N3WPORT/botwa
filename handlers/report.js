@@ -379,7 +379,24 @@ async function handleAiMessage(bot, msg) {
   const chatId = msg.chat.id;
   const user = userStore.getUser(userId);
   const t = L(user.lang);
-  const text = msg.text ? msg.text.trim() : (msg.media ? "[Menganalisis Struk...]" : "");
+  const ai = getServiceForUser(user);
+  let text = msg.text ? msg.text.trim() : "";
+
+  if (msg.media) {
+    if (msg.media.mimetype.startsWith('audio/')) {
+      await bot.sendChatAction(chatId, 'recording_audio'); // Tampilkan sedang merekam/memproses suara
+      const transcript = await ai.transcribeAudio(msg.media.data, msg.media.mimetype.split(';')[0]);
+      if (transcript) {
+        text = transcript;
+        // Beritahu user apa yang didengar bot
+        await bot.sendMessage(chatId, `🗣️ _" ${transcript} "_`, { parse_mode: 'Markdown' });
+      } else {
+        return bot.sendMessage(chatId, "❌ Gagal memproses pesan suara. Pastikan suaranya jelas ya!", { parse_mode: 'Markdown' });
+      }
+    } else if (msg.media.mimetype.startsWith('image/')) {
+      text = "[Menganalisis Struk...]";
+    }
+  }
 
   // Tampilkan "sedang mengetik..."
   await bot.sendChatAction(chatId, 'typing');
@@ -397,8 +414,7 @@ async function handleAiMessage(bot, msg) {
 
   try {
     // Coba parse sebagai transaksi dulu (juga bisa untuk media)
-    const ai = getServiceForUser(user);
-    const parsed = await ai.parseTransaction(text, userCtx, user.lang, msg.media);
+    const parsed = await ai.parseTransaction(text, userCtx, user.lang, msg.media?.mimetype.startsWith('image/') ? msg.media : null);
 
     if (parsed && parsed.isTransaction && parsed.confidence >= 0.6) {
       // Deteksi transaksi — minta konfirmasi

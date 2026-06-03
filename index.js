@@ -1423,6 +1423,60 @@ cron.schedule('0 22 * * *', async () => {
 });
 
 // =============================================
+// CRON JOB 4: MORNING MOTIVATION & FINANCIAL SCORE — setiap hari jam 08:00
+// =============================================
+
+cron.schedule('0 8 * * *', async () => {
+  log.info('☀️ [Cron] Menjalankan Morning Motivation & Score...');
+  const userIds = userStore.getAllUserIds();
+  const sheets = require('./services/sheets');
+  const aiRouter = require('./services/aiRouter');
+
+  for (const userId of userIds) {
+    const user = userStore.getUser(userId);
+    if (!user || !user.setupComplete || !user.spreadsheetId) continue;
+
+    try {
+      const now = new Date();
+      const txs = await sheets.getTransactions(user.spreadsheetId, now.getMonth() + 1, now.getFullYear()).catch(() => []);
+      
+      const ai = aiRouter.getServiceForUser(user);
+      
+      // Hitung total pengeluaran dan pemasukan
+      const totalExpense = txs.filter(t => t.type === 'expense').reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
+      const totalIncome = txs.filter(t => t.type === 'income').reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
+      
+      let budgetText = "Tidak ada budget diset";
+      if (user.budget && user.budget.total > 0) {
+        budgetText = `Budget bulanan: Rp ${user.budget.total.toLocaleString('id-ID')}, terpakai: Rp ${totalExpense.toLocaleString('id-ID')}`;
+      }
+
+      const prompt = `Ini adalah sapaan pagi jam 8 pagi.
+User: ${user.name || 'Bos'}
+Total Pemasukan Bulan ini: Rp ${totalIncome.toLocaleString('id-ID')}
+Total Pengeluaran Bulan ini: Rp ${totalExpense.toLocaleString('id-ID')}
+Info Budget: ${budgetText}
+
+Tugas:
+1. Berikan sapaan pagi yang sangat ramah dan semangat.
+2. Analisa secara singkat pengeluarannya (apakah boros atau hemat).
+3. Berikan "Financial Health Score" (0-100) dan predikat lucu/keren (misal: "Raja Hemat", "Sultan Jajan", dll) berdasarkan data di atas.
+4. Beri satu kalimat kutipan motivasi keuangan.
+Format menggunakan Markdown WhatsApp (pakai *tebal*, _miring_). Maksimal 4 paragraf singkat, langsung pada intinya.`;
+
+      const response = await ai.chat(prompt, [], {}, user.lang || 'id');
+      
+      await bot.sendMessage(userId, `🌤️ *MORNING FINANCIAL SCORE*\n\n${response}`, { parse_mode: 'Markdown' });
+      log.info(`  ✅ Morning motivation sent to ${userId}`);
+    } catch (err) {
+      log.error(`Morning motivation error for user ${userId}:`, err.message);
+    }
+  }
+}, {
+  timezone: process.env.TIMEZONE || 'Asia/Jakarta',
+});
+
+// =============================================
 // CRON JOB 4: RESET BILLS — awal bulan jam 00:01
 // Reset status tagihan & buat sheet bulan baru
 // =============================================

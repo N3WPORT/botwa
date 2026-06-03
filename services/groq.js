@@ -11,6 +11,7 @@ const { createLogger } = require('./logger');
 const log = createLogger('Groq');
 
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_AUDIO_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
 const MODELS = [
   'llama-3.3-70b-versatile',
   'llama-3.1-70b-versatile',
@@ -119,4 +120,37 @@ async function getBillReminder(billName, amount, dueDay, lang = 'id') {
   }
 }
 
-module.exports = { parseTransaction, generateInsight, chat, getBillReminder };
+async function transcribeAudio(base64Data, mimeType = 'audio/ogg') {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) throw new Error('GROQ_API_KEY not configured');
+
+  try {
+    // Convert base64 to binary Buffer, then to Blob
+    const buffer = Buffer.from(base64Data, 'base64');
+    const blob = new Blob([buffer], { type: mimeType });
+
+    const formData = new FormData();
+    formData.append('file', blob, 'audio.ogg');
+    formData.append('model', 'whisper-large-v3-turbo');
+    formData.append('language', 'id');
+
+    const res = await fetch(GROQ_AUDIO_URL, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}` },
+      body: formData,
+    });
+
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(`${res.status}: ${err}`);
+    }
+
+    const data = await res.json();
+    return data.text; // Text from voice note
+  } catch (err) {
+    log.error('Groq transcribeAudio error:', err.message);
+    return null;
+  }
+}
+
+module.exports = { parseTransaction, generateInsight, chat, getBillReminder, transcribeAudio };

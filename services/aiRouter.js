@@ -20,9 +20,14 @@ function getServiceForUser(user) {
   return getService(user?.aiService || DEFAULT_SERVICE);
 }
 
+async function transcribeAudio(base64Data, mimeType) {
+  return await groq.transcribeAudio(base64Data, mimeType);
+}
+
 module.exports = {
   getService,
   getServiceForUser,
   AVAILABLE_SERVICES,
   DEFAULT_SERVICE,
+  transcribeAudio,
 };
